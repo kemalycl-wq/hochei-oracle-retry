@@ -24,9 +24,15 @@ jobs:
         env:
           OCI_KEY: ${{ secrets.OCI_CLI_KEY_CONTENT }}
         run: |
+          set +e
           mkdir -p ~/.oci
-          printf '%s\n' "$OCI_KEY" | sed -n '1,/-----END PRIVATE KEY-----/p' > ~/.oci/key.pem
+          printf '%s\n' "$OCI_KEY" | tr -d '\015' | sed -n '1,/-----END PRIVATE KEY-----/p' > ~/.oci/key.pem
           chmod 600 ~/.oci/key.pem
+          echo "--- key ilk satir: $(head -1 ~/.oci/key.pem)"
+          echo "--- key son satir : $(tail -1 ~/.oci/key.pem)"
+          echo "--- key satir sayisi: $(wc -l < ~/.oci/key.pem)"
+          echo "--- hesaplanan fingerprint (beklenen f5:73:c0:4a:a5:90:78:2c:4c:29:98:bb:0d:4c:56:ce) ---"
+          openssl rsa -in ~/.oci/key.pem -pubout -outform DER 2>/dev/null | openssl md5 -c 2>/dev/null || echo "FINGERPRINT HESAPLANAMADI - key format bozuk"
           cat > ~/.oci/config <<EOF
           [DEFAULT]
           user=${{ secrets.OCI_CLI_USER }}
@@ -52,11 +58,10 @@ jobs:
           set +e
           SHAPE="VM.Standard.A1.Flex"; OCPUS=1; MEM_GB=6; NAME="hochei-postiz"
           echo "== $(date -u) : launch denemesi =="
-          echo "--- kimlik testi (AD listesi) ---"
           ADS_RAW=$(oci iam availability-domain list --compartment-id "$OCI_COMPARTMENT_ID" 2>&1)
-          echo "$ADS_RAW" | head -30
           ADS=$(echo "$ADS_RAW" | jq -r '.data[].name' 2>/dev/null)
-          if [ -z "$ADS" ]; then echo "HATA: kimlik/AD alinamadi (yukari bak)."; exit 3; fi
+          if [ -z "$ADS" ]; then echo "HATA: kimlik/AD alinamadi:"; echo "$ADS_RAW" | head -20; exit 3; fi
+          echo "Kimlik OK. AD'ler: $ADS"
           EXISTING=$(oci compute instance list --compartment-id "$OCI_COMPARTMENT_ID" --display-name "$NAME" --all 2>/dev/null | jq -r '[.data[]? | select(."lifecycle-state"!="TERMINATED" and ."lifecycle-state"!="TERMINATING")][0].id // empty' 2>/dev/null)
           if [ -n "$EXISTING" ]; then echo "Sunucu zaten mevcut: $EXISTING"; exit 0; fi
           IMAGE_ID=$(oci compute image list --compartment-id "$OCI_COMPARTMENT_ID" --operating-system "Canonical Ubuntu" --operating-system-version "24.04 Minimal aarch64" --shape "$SHAPE" --sort-by TIMECREATED --sort-order DESC 2>/dev/null | jq -r '.data[0].id // empty' 2>/dev/null)
