@@ -1,0 +1,71 @@
+name: Oracle ARM auto-retry (Postiz)
+
+# Her 15 dakikada bir calisir. Kapasite doluysa sessizce cikar.
+# Sunucu olusunca sonraki turlar hicbir sey yapmaz (idempotent).
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: oci-launch
+  cancel-in-progress: false
+
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: OCI CLI kur
+        run: |
+          curl -sL https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh | bash -s -- --accept-all-defaults
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: OCI config ve anahtar
+        env:
+          OCI_KEY: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+        run: |
+          mkdir -p ~/.oci
+          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          chmod 600 ~/.oci/key.pem
+          cat > ~/.oci/config <<EOF
+          [DEFAULT]
+          user=${{ secrets.OCI_CLI_USER }}
+          fingerprint=${{ secrets.OCI_CLI_FINGERPRINT }}
+          tenancy=${{ secrets.OCI_CLI_TENANCY }}
+          region=${{ secrets.OCI_CLI_REGION }}
+          key_file=/home/runner/.oci/key.pem
+          EOF
+          chmod 600 ~/.oci/config
+
+      - name: cloud-init dosyasini yaz
+        run: |
+          echo "I2Nsb3VkLWNvbmZpZwpwYWNrYWdlX3VwZGF0ZTogdHJ1ZQp3cml0ZV9maWxlczoKICAtIHBhdGc6IC9vcHQvcG9zdGl6LXNldHVwLnNoCiAgICBwZXJtaXNzaW9uczogJzA3NTUnCiAgICBvd25lcjogcm9vdDpyb290CiAgICBjb250ZW50OiB8CiAgICAgICMhL2Jpbi9iYXNoCiAgICAgIHNldCAtZXVvIHBpcGVmYWlsCiAgICAgIExPRz0vdmFyL2xvZy9wb3N0aXotc2V0dXAubG9nCiAgICAgIGV4ZWMgPj4gIiRMT0ciIDI+JjEKICAgICAgZWNobyAiPT09IFBvc3RpeiBzZXR1cCBzdGFydGVkOiAkKGRhdGUpID09PSIKCiAgICAgIGV4cG9ydCBERUJJQU5fRlJPTlRFTkQ9bm9uaW50ZXJhY3RpdmUKICAgICAgYXB0LWdldCB1cGRhdGUgLXkKICAgICAgYXB0LWdldCBpbnN0YWxsIC15IGNhLWNlcnRpZmljYXRlcyBjdXJsIGdpdCBpcHRhYmxlcy1wZXJzaXN0ZW50IG9wZW5zc2wKCiAgICAgICMgLS0tIERvY2tlciBrdXJ1bHVtdSAocmVzbWkgZGVwbykgLS0tCiAgICAgIGluc3RhbGwgLW0gMDc1NSAtZCAvZXRjL2FwdC9rZXlyaW5ncwogICAgICBjdXJsIC1mc1NMIGh0dHBzOi8vZG93bmxvYWQuZG9ja2VyLmNvbS9saW51eC91YnVudHUvZ3BnIC1vIC9ldGMvYXB0L2tleXJpbmdzL2RvY2tlci5hc2MgfHwgdHJ1ZQogICAgICBjaG1vZCBhK3IgL2V0Yy9hcHQva2V5cmluZ3MvZG9ja2VyLmFzYyB8fCB0cnVlCiAgICAgIGVjaG8gImRlYiBbYXJjaD0kKGRwa2cgLS1wcmludC1hcmNoaXRlY3R1cmUpIHNpZ25lZC1ieT0vZXRjL2FwdC9rZXlyaW5ncy9kb2NrZXIuYXNjXSBodHRwczovL2Rvd25sb2FkLmRvY2tlci5jb20vbGludXgvdWJ1bnR1ICQoLiAvZXRjL29zLXJlbGVhc2UgJiYgZWNobyAkVkVSU0lPTl9DT0RFTkFNRSkgc3RhYmxlIiA+IC9ldGMvYXB0L3NvdXJjZXMubGlzdC5kL2RvY2tlci5saXN0CiAgICAgIGFwdC1nZXQgdXBkYXRlIC15CiAgICAgIGFwdC1nZXQgaW5zdGFsbCAteSBkb2NrZXItY2UgZG9ja2VyLWNlLWNsaSBjb250YWluZXJkLmlvIGRvY2tlci1idWlsZHgtcGx1Z2luIGRvY2tlci1jb21wb3NlLXBsdWdpbiB8fCBhcHQtZ2V0IGluc3RhbGwgLXkgZG9ja2VyLmlvCgogICAgICBzeXN0ZW1jdGwgZW5hYmxlIC0tbm93IGRvY2tlcgogICAgICAjIERvY2tlciBoYXppciBvbGFuYSBrYWRhciBiZWtsZQogICAgICBmb3IgaSBpbiAkKHNlcSAxIDMwKTsgZG8gZG9ja2VyIGluZm8gPi9kZXYvbnVsbCAyPiYxICYmIGJyZWFrOyBzbGVlcCAzOyBkb25lCgogICAgICAjIC0tLSBQdWJsaWMgSVAgdGVzcGl0aSAtLS0KICAgICAgUFVCTElDX0lQPSQoY3VybCAtcyAtLW1heC10aW1lIDEwIGh0dHBzOi8vYXBpLmlwaWZ5Lm9yZyB8fCBjdXJsIC1zIC0tbWF4LXRpbWUgMTAgaHR0cHM6Ly9pZmNvbmZpZy5tZSB8fCB0cnVlKQogICAgICBlY2hvICJQVUJMSUNfSVA9JHtQVUJMSUNfSVB9IgoKICAgICAgIyAtLS0gUG9zdGl6IGRvY2tlci1jb21wb3NlIHJlcG9zdSAtLS0KICAgICAgcm0gLXJmIC9vcHQvcG9zdGl6CiAgICAgIGdpdCBjbG9uZSAtLWRlcHRoIDEgaHR0cHM6Ly9naXRodWIuY29tL2dpdHJvb21ocS9wb3N0aXotZG9ja2VyLWNvbXBvc2UgL29wdC9wb3N0aXoKICAgICAgY2QgL29wdC9wb3N0aXoKCiAgICAgICMgbG9jYWxob3N0OjQwMDcgLT4gaHR0cDovL1BVQkxJQ19JUDo0MDA3CiAgICAgIGlmIFsgLW4gIiR7UFVCTElDX0lQfSIgXTsgdGhlbgogICAgICAgIHNlZCAtaSAicyNodHRwOi8vbG9jYWxob3N0OjQwMDcjaHR0cDovLyR7UFVCTElDX0lQfTo0MDA3I2ciIGRvY2tlci1jb21wb3NlLnltbCB8fCB0cnVlCiAgICAgICAgc2VkIC1pICJzI2xvY2FsaG9zdDo0MDA3IyR7UFVCTElDX0lQfTo0MDA3I2ciIGRvY2tlci1jb21wb3NlLnltbCB8fCB0cnVlCiAgICAgIGZpCgogICAgICAjIEpXVF9TRUNSRVQgdXJldAogICAgICBKV1Q9JChvcGVuc3NsIHJhbmQgLWhleCAzMikKICAgICAgaWYgZ3JlcCAtcSAiSldUX1NFQ1JFVCIgZG9ja2VyLWNvbXBvc2UueW1sOyB0aGVuCiAgICAgICAgc2VkIC1pICJzI0pXVF9TRUNSRVQ9LiojSldUX1NFQ1JFVD0ke0pXVH0jZyIgZG9ja2VyLWNvbXBvc2UueW1sIHx8IHRydWUKICAgICAgZmkKCiAgICAgICMgLS0tIEZpcmV3YWxsOiA0MDA3LCA4MCwgNDQzIHBvcnRsYXJpbmkgYWMgKFJFSkVDVCd0ZW4gb25jZSkgLS0tCiAgICAgIGZvciBQIGluIDQwMDcgODAgNDQzOyBkbwogICAgICAgIGlwdGFibGVzIC1DIElOUFVUIC1wIHRjcCAtLWRwb3J0ICR7UH0gLWogQUNDRVBUIDI+L2Rldi9udWxsIHx8IFwKICAgICAgICBpcHRhYmxlcyAtSSBJTlBVVCAtcCB0Y3AgLS1kcG9ydCAke1B9IC1qIEFDQ0VQVAogICAgICBkb25lCiAgICAgIG5ldGZpbHRlci1wZXJzaXN0ZW50IHNhdmUgfHwgdHJ1ZQoKICAgICAgIyAtLS0gUG9zdGl6J2kgYmFzbGF0IC0tLQogICAgICBkb2NrZXIgY29tcG9zZSB1cCAtZCB8fCBkb2NrZXItY29tcG9zZSB1cCAtZAogICAgICBlY2hvICI9PT0gUG9zdGl6IHNldHVwIGZpbmlzaGVkOiAkKGRhdGUpID09PSIKICAgICAgZWNobyAiQWM6IGh0dHA6Ly8ke1BVQkxJQ19JUH06NDAwNyAgKGlsayBrYXlpdCA9IGFkbWluKSIKcnVuY21kOgogIC0gWyBiYXNoLCAvb3B0L3Bvc3Rpei1zZXR1cC5zaCBdCg==" | base64 -d > cloud-init.yaml
+          head -1 cloud-init.yaml
+
+      - name: Sunucu olusturmayi dene
+        env:
+          OCI_COMPARTMENT_ID: ${{ secrets.OCI_COMPARTMENT_ID }}
+          OCI_SUBNET_ID: ${{ secrets.OCI_SUBNET_ID }}
+          OCI_SSH_PUBLIC_KEY: ${{ secrets.OCI_SSH_PUBLIC_KEY }}
+          OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+        run: |
+          set -uo pipefail
+          SHAPE="VM.Standard.A1.Flex"; OCPUS=1; MEM_GB=6; NAME="hochei-postiz"
+          echo "== $(date -u) : launch denemesi =="
+          EXISTING=$(oci compute instance list --compartment-id "$OCI_COMPARTMENT_ID" --display-name "$NAME" --all 2>/dev/null | jq -r '[.data[]? | select(."lifecycle-state"!="TERMINATED" and ."lifecycle-state"!="TERMINATING")][0].id // empty')
+          if [ -n "${EXISTING:-}" ]; then echo "Sunucu zaten mevcut: $EXISTING -> cikiliyor."; exit 0; fi
+          IMAGE_ID=$(oci compute image list --compartment-id "$OCI_COMPARTMENT_ID" --operating-system "Canonical Ubuntu" --operating-system-version "24.04 Minimal aarch64" --shape "$SHAPE" --sort-by TIMECREATED --sort-order DESC 2>/dev/null | jq -r '.data[0].id // empty')
+          if [ -z "${IMAGE_ID:-}" ]; then IMAGE_ID=$(oci compute image list --compartment-id "$OCI_COMPARTMENT_ID" --operating-system "Canonical Ubuntu" --shape "$SHAPE" --sort-by TIMECREATED --sort-order DESC 2>/dev/null | jq -r '[.data[] | select(."display-name" | test("aarch64"))][0].id // empty'); fi
+          if [ -z "${IMAGE_ID:-}" ]; then echo "HATA: aarch64 imaji bulunamadi."; exit 2; fi
+          echo "Imaj: $IMAGE_ID"
+          ADS=$(oci iam availability-domain list --compartment-id "$OCI_COMPARTMENT_ID" 2>/dev/null | jq -r '.data[].name')
+          if [ -z "${ADS:-}" ]; then echo "HATA: AD listesi alinamadi."; exit 3; fi
+          for AD in $ADS; do
+            echo "-> $AD deneniyor..."
+            OUT=$(oci compute instance launch --availability-domain "$AD" --compartment-id "$OCI_COMPARTMENT_ID" --shape "$SHAPE" --shape-config "{\"ocpus\":$OCPUS,\"memoryInGBs\":$MEM_GB}" --image-id "$IMAGE_ID" --subnet-id "$OCI_SUBNET_ID" --assign-public-ip true --display-name "$NAME" --user-data-file cloud-init.yaml --metadata "{\"ssh_authorized_keys\":\"$OCI_SSH_PUBLIC_KEY\"}" 2>&1)
+            if [ $? -eq 0 ]; then echo "BASARILI! AD=$AD"; echo "$OUT" | jq -r '.data.id // empty'; exit 0; fi
+            if echo "$OUT" | grep -qiE "Out of (host )?capacity|capacity|InternalError|500|TooManyRequests|LimitExceeded"; then echo "   kapasite yok/gecici -> sonraki AD."; continue; fi
+            echo "   KAPASITE DISI HATA ($AD):"; echo "$OUT"
+          done
+          echo "Bu turda kapasite yoktu. Sonraki turda tekrar denenecek."
+          exit 1
