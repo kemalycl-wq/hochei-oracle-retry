@@ -25,7 +25,7 @@ jobs:
           OCI_KEY: ${{ secrets.OCI_CLI_KEY_CONTENT }}
         run: |
           mkdir -p ~/.oci
-          printf '%s\n' "$OCI_KEY" > ~/.oci/key.pem
+          printf '%s\n' "$OCI_KEY" | sed -n '1,/-----END PRIVATE KEY-----/p' > ~/.oci/key.pem
           chmod 600 ~/.oci/key.pem
           cat > ~/.oci/config <<EOF
           [DEFAULT]
