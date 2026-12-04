@@ -8,9 +8,12 @@ jobs:
       - name: compute
         env:
           K: ${{ secrets.OCI_CLI_KEY_CONTENT }}
-          F: ${{ secrets.OCI_CLI_FINGERPRINT }}
+          U: ${{ secrets.OCI_CLI_USER }}
+          T: ${{ secrets.OCI_CLI_TENANCY }}
+          R: ${{ secrets.OCI_CLI_REGION }}
         run: |
           printf '%s\n' "$K" | tr -d '\r' | sed -n '1,/-----END PRIVATE KEY-----/p' > k.pem
-          echo "key_satir=$(wc -l < k.pem)"
-          echo "secret_fp_uzunluk=${#F}"
           openssl rsa -in k.pem -pubout -outform DER 2>/dev/null | openssl md5 -c | sed 's/.*= /HESAPLANAN_FP /'
+          [ "$U" = "ocid1.user.oc1..aaaaaaaahsvytyw5l5i5j6sjvfjqwkwdus53cbdcilhubrtjxzpte3g2kc2q" ] && echo "USER=MATCH" || echo "USER=MISMATCH"
+          [ "$T" = "ocid1.tenancy.oc1..aaaaaaaakzzxbrlbzxlwzisz7vjl3rlf64znur4r2gdyeebjackiitfzuoa" ] && echo "TENANCY=MATCH" || echo "TENANCY=MISMATCH"
+          [ "$R" = "eu-frankfurt-1" ] && echo "REGION=MATCH" || echo "REGION=MISMATCH"
