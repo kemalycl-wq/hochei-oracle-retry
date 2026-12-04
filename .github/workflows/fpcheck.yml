@@ -1,0 +1,16 @@
+name: FP check
+on:
+  workflow_dispatch: {}
+jobs:
+  fp:
+    runs-on: ubuntu-latest
+    steps:
+      - name: compute
+        env:
+          K: ${{ secrets.OCI_CLI_KEY_CONTENT }}
+          F: ${{ secrets.OCI_CLI_FINGERPRINT }}
+        run: |
+          printf '%s\n' "$K" | tr -d '\r' | sed -n '1,/-----END PRIVATE KEY-----/p' > k.pem
+          echo "key_satir=$(wc -l < k.pem)"
+          echo "secret_fp_uzunluk=${#F}"
+          openssl rsa -in k.pem -pubout -outform DER 2>/dev/null | openssl md5 -c | sed 's/.*= /HESAPLANAN_FP /'
