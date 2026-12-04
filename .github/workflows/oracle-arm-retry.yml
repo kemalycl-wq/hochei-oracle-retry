@@ -15,10 +15,15 @@ jobs:
   launch:
     runs-on: ubuntu-latest
     steps:
+      - name: Python 3.12 kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
       - name: OCI CLI kur
         run: |
-          curl -sL https://raw.githubusercontent.com/oracle/oci-cli/master/scripts/install/install.sh | bash -s -- --accept-all-defaults
-          echo "$HOME/bin" >> "$GITHUB_PATH"
+          python -m pip install --upgrade pip
+          python -m pip install oci-cli
 
       - name: OCI config ve anahtar
         env:
