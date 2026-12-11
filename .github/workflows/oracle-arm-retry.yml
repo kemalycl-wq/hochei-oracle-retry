@@ -57,6 +57,7 @@ jobs:
           OCI_SUBNET_ID: ${{ secrets.OCI_SUBNET_ID }}
           OCI_SSH_PUBLIC_KEY: ${{ secrets.OCI_SSH_PUBLIC_KEY }}
           OCI_CLI_SUPPRESS_FILE_PERMISSIONS_WARNING: 'True'
+          SUPPRESS_LABEL_WARNING: 'True'
         run: |
           set +e
           SHAPE="VM.Standard.A1.Flex"; OCPUS=1; MEM_GB=6; NAME="hochei-postiz"
