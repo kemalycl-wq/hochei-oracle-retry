@@ -14,6 +14,8 @@ concurrency:
 jobs:
   launch:
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - name: Python 3.12 kur
         uses: actions/setup-python@v5
@@ -83,3 +85,13 @@ jobs:
           done
           echo "Bu turda kapasite yoktu. Sonraki turda tekrar denenecek."
           exit 1
+
+      - name: Kurulunca haber ver (bir kez)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T="Oracle sunucu kuruldu"
+          N=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=all&per_page=100" --jq "[.[] | select(.title==\"$T\")] | length") || exit 1
+          if [ "$N" != "0" ]; then echo "Haber daha once verildi, tekrar acilmiyor."; exit 0; fi
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$T" -f body="@kemalycl-wq Oracle ARM sunucusu (hochei-postiz) kuruldu. Calistirma: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -f "assignees[]=kemalycl-wq" --jq '.html_url'
