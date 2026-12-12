@@ -83,7 +83,7 @@ jobs:
               echo "-> $AD deneniyor..."
               OUT=$(oci compute instance launch --availability-domain "$AD" --compartment-id "$CID" --shape "$SHAPE" --shape-config "{\"ocpus\":$OCPUS,\"memoryInGBs\":$MEM_GB}" --image-id "$IMAGE_ID" --subnet-id "$SID" --assign-public-ip true --display-name "$NAME" --user-data-file cloud-init.yaml --metadata "{\"ssh_authorized_keys\":\"$OCI_SSH_PUBLIC_KEY\"}" 2>&1)
               if [ $? -eq 0 ]; then echo "BASARILI! AD=$AD"; echo "$OUT" | jq -r '.data.id // empty' 2>/dev/null; exit 0; fi
-              if echo "$OUT" | grep -qiE "Out of (host )?capacity|capacity|InternalError|500|TooManyRequests|LimitExceeded"; then echo "   kapasite yok/gecici -> sonraki AD."; continue; fi
+              if echo "$OUT" | grep -qiE "Out of (host )?capacity|capacity|InternalError|500|TooManyRequests|LimitExceeded"; then echo "   kapasite yok/gecici -> sonraki AD. Sebep: $(echo "$OUT" | grep -oE '"(code|message|status)": *[^,}]*' | tr '\n' ' ' | cut -c1-200)"; continue; fi
               echo "   DIGER HATA ($AD):"; echo "$OUT" | head -20
             done
             EXISTING=$(oci compute instance list --compartment-id "$CID" --display-name "$NAME" --all 2>/dev/null | jq -r '[.data[]? | select(."lifecycle-state"!="TERMINATED" and ."lifecycle-state"!="TERMINATING")][0].id // empty' 2>/dev/null)
